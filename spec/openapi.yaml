@@ -1,0 +1,421 @@
+openapi: 3.1.0
+info:
+  title: Dev Diary API
+  version: 1.0.0
+  description: Developer diary REST API
+  license:
+    name: ISC
+
+security: []
+
+servers:
+  - url: http://localhost:3000
+    description: Local development
+
+paths:
+  /health:
+    get:
+      summary: Health check
+      operationId: healthCheck
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+
+  /entries:
+    get:
+      summary: List diary entries
+      operationId: listEntries
+      parameters:
+        - $ref: '#/components/parameters/TagQuery'
+        - $ref: '#/components/parameters/FromQuery'
+        - $ref: '#/components/parameters/ToQuery'
+        - $ref: '#/components/parameters/MoodQuery'
+        - $ref: '#/components/parameters/SearchQuery'
+        - $ref: '#/components/parameters/PageQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+        - $ref: '#/components/parameters/SortQuery'
+      responses:
+        '200':
+          description: Paginated list of entries
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EntryListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      summary: Create a diary entry
+      operationId: createEntry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateEntry'
+      responses:
+        '201':
+          description: Entry created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Entry'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /entries/{id}:
+    get:
+      summary: Get entry by ID
+      operationId: getEntry
+      parameters:
+        - $ref: '#/components/parameters/EntryId'
+      responses:
+        '200':
+          description: Entry found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Entry'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      summary: Update entry
+      operationId: updateEntry
+      parameters:
+        - $ref: '#/components/parameters/EntryId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateEntry'
+      responses:
+        '200':
+          description: Entry updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Entry'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      summary: Soft delete entry
+      operationId: deleteEntry
+      parameters:
+        - $ref: '#/components/parameters/EntryId'
+      responses:
+        '204':
+          description: Entry deleted
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /stats:
+    get:
+      summary: Aggregated statistics
+      operationId: getStats
+      responses:
+        '200':
+          description: Statistics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatsResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+components:
+  parameters:
+    EntryId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: '^[a-f0-9]{24}$'
+    TagQuery:
+      name: tag
+      in: query
+      schema:
+        type: string
+    FromQuery:
+      name: from
+      in: query
+      schema:
+        type: string
+        format: date
+    ToQuery:
+      name: to
+      in: query
+      schema:
+        type: string
+        format: date
+    MoodQuery:
+      name: mood
+      in: query
+      schema:
+        $ref: '#/components/schemas/Mood'
+    SearchQuery:
+      name: q
+      in: query
+      schema:
+        type: string
+    PageQuery:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    LimitQuery:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    SortQuery:
+      name: sort
+      in: query
+      schema:
+        type: string
+        enum: [date, -date, createdAt, -createdAt]
+        default: -date
+
+  schemas:
+    Mood:
+      type: string
+      enum: [good, neutral, bad]
+      default: neutral
+
+    Link:
+      type: object
+      required: [label, url]
+      properties:
+        label:
+          type: string
+          minLength: 1
+          maxLength: 100
+        url:
+          type: string
+          format: uri
+
+    Entry:
+      type: object
+      required: [id, date, title, mood, tags, notes, content, links, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+        date:
+          type: string
+          format: date
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        mood:
+          $ref: '#/components/schemas/Mood'
+        tags:
+          type: array
+          items:
+            type: string
+        notes:
+          type: string
+          maxLength: 500
+        content:
+          type: string
+          minLength: 1
+          maxLength: 20000
+        links:
+          type: array
+          items:
+            $ref: '#/components/schemas/Link'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    CreateEntry:
+      type: object
+      required: [date, title, content]
+      properties:
+        date:
+          type: string
+          format: date
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        mood:
+          $ref: '#/components/schemas/Mood'
+        tags:
+          type: array
+          items:
+            type: string
+        notes:
+          type: string
+          maxLength: 500
+        content:
+          type: string
+          minLength: 1
+          maxLength: 20000
+        links:
+          type: array
+          items:
+            $ref: '#/components/schemas/Link'
+
+    UpdateEntry:
+      type: object
+      minProperties: 1
+      properties:
+        date:
+          type: string
+          format: date
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        mood:
+          $ref: '#/components/schemas/Mood'
+        tags:
+          type: array
+          items:
+            type: string
+        notes:
+          type: string
+          maxLength: 500
+        content:
+          type: string
+          minLength: 1
+          maxLength: 20000
+        links:
+          type: array
+          items:
+            $ref: '#/components/schemas/Link'
+
+    EntryListResponse:
+      type: object
+      required: [items, page, limit, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Entry'
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+
+    TagStat:
+      type: object
+      required: [tag, count]
+      properties:
+        tag:
+          type: string
+        count:
+          type: integer
+
+    DateStat:
+      type: object
+      required: [date, count]
+      properties:
+        date:
+          type: string
+          format: date
+        count:
+          type: integer
+
+    Streak:
+      type: object
+      required: [current, longest]
+      properties:
+        current:
+          type: integer
+        longest:
+          type: integer
+
+    StatsResponse:
+      type: object
+      required: [byTags, byDates, streak]
+      properties:
+        byTags:
+          type: array
+          items:
+            $ref: '#/components/schemas/TagStat'
+        byDates:
+          type: array
+          items:
+            $ref: '#/components/schemas/DateStat'
+        streak:
+          $ref: '#/components/schemas/Streak'
+
+    ErrorBody:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+        code:
+          type: string
+        details:
+          type: object
+
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          $ref: '#/components/schemas/ErrorBody'
+
+  responses:
+    BadRequest:
+      description: Validation error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Conflict:
+      description: Conflict (duplicate date)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    InternalError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
